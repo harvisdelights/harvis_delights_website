@@ -19,6 +19,7 @@ from django.db.models import Avg, Prefetch
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 import requests
@@ -32,6 +33,7 @@ from .services.zeptomail import email_configured
 from .services import payments
 from .services import coupons
 from .services import carts
+from .security import allow_request
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +148,11 @@ def signup(request):
     if request.user.is_authenticated:
         return redirect("account")
     form = CustomerSignupForm(request.POST or None)
+    if request.method == "POST":
+        allowed, retry_after = allow_request(request, scope="signup", limit=5, window_seconds=3600)
+        if not allowed:
+            form.add_error(None, f"Too many account creation attempts. Please try again in about {max(1, (retry_after + 59) // 60)} minutes.")
+            return render(request, "store/auth_form.html", {"form": form, "heading": "Create your account", "intro": "Save your details for a smoother shopping experience.", "submit_label": "Create account", "alternate_url": reverse("login"), "alternate_text": "Already have an account? Sign in"}, status=429)
     if request.method == "POST" and form.is_valid():
         user = form.save()
         login(request, user)
@@ -156,10 +163,21 @@ def customer_login(request):
     if request.user.is_authenticated:
         return redirect("account")
     form = CustomerLoginForm(request, request.POST or None)
+    requested_next = request.POST.get("next", "") if request.method == "POST" else request.GET.get("next", "")
+    safe_next = requested_next if url_has_allowed_host_and_scheme(
+        url=requested_next,
+        allowed_hosts={request.get_host()},
+        require_https=not settings.DEBUG,
+    ) else ""
+    if request.method == "POST":
+        allowed, retry_after = allow_request(request, scope="login", limit=10, window_seconds=900)
+        if not allowed:
+            form.add_error(None, f"Too many sign-in attempts. Please try again in about {max(1, (retry_after + 59) // 60)} minutes.")
+            return render(request, "store/auth_form.html", {"form": form, "heading": "Welcome back", "intro": "Sign in to your Harvi's Delights account.", "submit_label": "Sign in", "alternate_url": reverse("signup"), "alternate_text": "New here? Create an account", "next": safe_next}, status=429)
     if request.method == "POST" and form.is_valid():
         login(request, form.get_user())
-        return redirect(request.POST.get("next") or "account")
-    return render(request, "store/auth_form.html", {"form": form, "heading": "Welcome back", "intro": "Sign in to your Harvi's Delights account.", "submit_label": "Sign in", "alternate_url": reverse("signup"), "alternate_text": "New here? Create an account", "next": request.GET.get("next", "")})
+        return redirect(safe_next or "account")
+    return render(request, "store/auth_form.html", {"form": form, "heading": "Welcome back", "intro": "Sign in to your Harvi's Delights account.", "submit_label": "Sign in", "alternate_url": reverse("signup"), "alternate_text": "New here? Create an account", "next": safe_next})
 
 def customer_logout(request):
     if request.method == "POST":
@@ -176,6 +194,14 @@ class CustomerPasswordResetView(PasswordResetView):
     subject_template_name = "store/password_reset_subject.txt"
     form_class = CustomerPasswordResetForm
     success_url = reverse_lazy("password_reset_done")
+
+    def post(self, request, *args, **kwargs):
+        allowed, retry_after = allow_request(request, scope="password-reset", limit=5, window_seconds=3600)
+        if not allowed:
+            form = self.get_form()
+            form.add_error(None, f"Too many password reset requests. Please try again in about {max(1, (retry_after + 59) // 60)} minutes.")
+            return self.render_to_response(self.get_context_data(form=form), status=429)
+        return super().post(request, *args, **kwargs)
 
     def dispatch(self, request, *args, **kwargs):
         site = urlsplit(settings.PUBLIC_SITE_URL)

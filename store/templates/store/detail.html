@@ -41,7 +41,7 @@
   <div class="review-list">
     {% for review in product_reviews %}
       <article class="review-card">
-        <div class="review-card-heading"><strong>{{ review.user.first_name|default:review.user.username }}</strong><span class="review-stars" aria-label="{{ review.rating }} out of 5 stars">{{ review.rating }}/5 ★</span></div>
+        <div class="review-card-heading"><strong>{{ review.public_reviewer_name }}</strong><span class="review-stars" aria-label="{{ review.rating }} out of 5 stars">{{ review.rating }}/5 ★</span></div>
         {% if review.title %}<h3>{{ review.title }}</h3>{% endif %}
         <p>{{ review.body|linebreaksbr }}</p>
         <small>{{ review.created_at|date:"j M Y" }} · Verified purchase</small>

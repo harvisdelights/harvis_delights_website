@@ -1,6 +1,8 @@
 import uuid
 from pathlib import PurePosixPath
 
+from PIL import Image, UnidentifiedImageError
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -29,6 +31,24 @@ def validate_static_product_image_path(value):
             "product-images/raisins/afghani-black-raisins-main.webp."
         )
 
+
+def validate_product_upload(value):
+    """Reject unexpectedly large or malformed staff uploads before storage."""
+    if not value:
+        return
+    if value.size > 10 * 1024 * 1024:
+        raise ValidationError("Image files must be 10 MB or smaller.")
+    try:
+        image = Image.open(value)
+        width, height = image.size
+        image.verify()
+        if width > 6000 or height > 6000:
+            raise ValidationError("Image dimensions must not exceed 6000 by 6000 pixels.")
+    except (UnidentifiedImageError, OSError, ValueError):
+        raise ValidationError("Upload a valid image file.")
+    finally:
+        value.seek(0)
+
 class Category(models.Model):
     name = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(unique=True)
@@ -42,7 +62,7 @@ class Product(models.Model):
     description = models.TextField()
     price = models.DecimalField(max_digits=10, decimal_places=2)
     weight = models.CharField(max_length=40, blank=True)
-    image = models.ImageField(upload_to="products/", blank=True, null=True)
+    image = models.ImageField(upload_to="products/", blank=True, null=True, validators=[validate_product_upload])
     static_image_path = models.CharField(
         max_length=255,
         blank=True,
@@ -68,7 +88,7 @@ class Product(models.Model):
 
 class ProductImage(models.Model):
     product = models.ForeignKey(Product, related_name="gallery", on_delete=models.CASCADE)
-    image = models.ImageField(upload_to="products/gallery/", blank=True, null=True)
+    image = models.ImageField(upload_to="products/gallery/", blank=True, null=True, validators=[validate_product_upload])
     static_image_path = models.CharField(
         max_length=255,
         blank=True,
@@ -318,6 +338,24 @@ class ProductReview(models.Model):
 
     def __str__(self):
         return f"{self.product.name}: {self.rating}/5 by {self.user}"
+
+    @property
+    def public_reviewer_name(self):
+        """Never expose a username because customer usernames may be emails."""
+        return self.user.first_name.strip() if self.user.first_name else "Verified customer"
+
+
+class RequestThrottle(models.Model):
+    """Hashed, short-lived rate-limit buckets for public account routes."""
+    key = models.CharField(max_length=64, primary_key=True, editable=False)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    window_started_at = models.DateTimeField()
+    expires_at = models.DateTimeField(db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "request throttle"
+        verbose_name_plural = "request throttles"
 
 
 class Payment(models.Model):

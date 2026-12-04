@@ -30,7 +30,7 @@ services:
       - key: DJANGO_ALLOWED_HOSTS
         value: .onrender.com,www.harvisdelights.com,harvisdelights.com
       - key: DJANGO_CSRF_TRUSTED_ORIGINS
-        value: https://*.onrender.com,https://www.harvisdelights.com,https://harvisdelights.com
+        value: https://harvis-delights-website.onrender.com,https://www.harvisdelights.com,https://harvisdelights.com
       - key: PUBLIC_SITE_URL
         value: https://www.harvisdelights.com
       - key: DJANGO_SECURE_SSL_REDIRECT

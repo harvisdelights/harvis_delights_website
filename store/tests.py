@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from .models import Cart, CartItem, Category, Coupon, CustomerAddress, Order, OrderEmail, OrderItem, Payment, Product, ProductImage, ProductReview, ProductVariant
+from .models import Cart, CartItem, Category, Coupon, CustomerAddress, Order, OrderEmail, OrderItem, Payment, Product, ProductImage, ProductReview, ProductVariant, RequestThrottle
 from .services import carts
 
 
@@ -63,6 +63,9 @@ class ProductGalleryTests(TestCase):
         self.assertContains(response, "product-images/almonds/california-almonds-main.webp")
 
 
+@override_settings(
+    STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
+)
 class ProductReviewTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(
@@ -140,6 +143,67 @@ class ProductReviewTests(TestCase):
         )
         self.assertRedirects(duplicate, reverse("order_confirmation", args=[order_item.order.number]))
         self.assertEqual(ProductReview.objects.count(), 1)
+
+    def test_review_never_uses_an_email_address_as_public_name(self):
+        self.user.first_name = ""
+        self.user.save(update_fields=["first_name"])
+        order_item = self.order_item(Order.Status.DELIVERED)
+        ProductReview.objects.create(
+            product=self.product,
+            order_item=order_item,
+            user=self.user,
+            rating=5,
+            body="Fresh and tasty.",
+        )
+
+        response = self.client.get(self.product.get_absolute_url())
+
+        self.assertContains(response, "Verified customer")
+        self.assertNotContains(response, self.user.email)
+
+
+@override_settings(
+    STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
+)
+class AuthenticationSecurityTests(TestCase):
+    def setUp(self):
+        RequestThrottle.objects.all().delete()
+        self.user = get_user_model().objects.create_user(
+            username="customer@example.com",
+            email="customer@example.com",
+            password="safe-password-123",
+        )
+
+    def test_login_rejects_external_return_target(self):
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.user.email, "password": "safe-password-123", "next": "https://attacker.example/phishing"},
+        )
+
+        self.assertRedirects(response, reverse("account"), fetch_redirect_response=False)
+
+    def test_login_keeps_safe_local_return_target(self):
+        response = self.client.post(
+            reverse("login"),
+            {"email": self.user.email, "password": "safe-password-123", "next": reverse("products")},
+        )
+
+        self.assertRedirects(response, reverse("products"), fetch_redirect_response=False)
+
+    def test_login_is_rate_limited_after_ten_attempts(self):
+        for _ in range(10):
+            response = self.client.post(reverse("login"), {"email": self.user.email, "password": "wrong-password"})
+            self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(reverse("login"), {"email": self.user.email, "password": "wrong-password"})
+
+        self.assertEqual(response.status_code, 429)
+        self.assertContains(response, "Too many sign-in attempts", status_code=429)
+
+    def test_browser_security_headers_are_present(self):
+        response = self.client.get("/health/")
+
+        self.assertIn("Permissions-Policy", response)
 
 
 @override_settings(
