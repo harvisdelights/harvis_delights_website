@@ -33,6 +33,40 @@ class ProductMediaTests(TestCase):
         self.assertEqual(response.status_code, 404)
 
 
+@override_settings(
+    STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
+)
+class BrandPagesTests(TestCase):
+    def test_about_page_is_public_and_links_to_the_collection(self):
+        response = self.client.get(reverse("about"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Everyday goodness")
+        self.assertContains(response, reverse("products"))
+
+    def test_contact_page_is_public_and_shows_the_support_channel(self):
+        response = self.client.get(reverse("contact"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Send a support request")
+        self.assertContains(response, "hdcare@harvisdelights.com")
+
+    @patch("store.views.EmailMessage")
+    @override_settings(ZEPTOMAIL_API_KEY="test-key", ZEPTOMAIL_API_URL="https://cpaas.zoho.in/v1.1/email")
+    def test_contact_request_sends_only_to_configured_support_inbox(self, email_message):
+        email_message.return_value.send.return_value = 1
+        response = self.client.post(reverse("contact"), {
+            "name": "Priya Customer",
+            "email": "priya@example.com",
+            "order_number": "HD-EXAMPLE1",
+            "message": "Please help me with my delivery update.",
+        })
+
+        self.assertRedirects(response, reverse("contact"))
+        self.assertEqual(email_message.call_args.kwargs["to"], ["hdcare@harvisdelights.com"])
+        self.assertIn("priya@example.com", email_message.call_args.kwargs["body"])
+
+
 class ProductGalleryTests(TestCase):
     def setUp(self):
         category = Category.objects.create(name="Nuts", slug="nuts")

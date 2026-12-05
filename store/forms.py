@@ -74,6 +74,19 @@ class CheckoutAddressForm(forms.Form):
     pincode = forms.RegexField(regex=r"^[1-9][0-9]{5}$", label="Pincode", error_messages={"invalid": "Enter a valid 6-digit pincode."})
 
 
+class ContactSupportForm(forms.Form):
+    """A small public support form with a server-selected recipient."""
+
+    name = forms.CharField(max_length=120, label="Your name")
+    email = forms.EmailField(max_length=150, label="Email address")
+    order_number = forms.CharField(max_length=32, required=False, label="Order reference (optional)")
+    message = forms.CharField(
+        min_length=10,
+        max_length=2000,
+        widget=forms.Textarea(attrs={"rows": 6, "placeholder": "Tell us how we can help."}),
+    )
+
+
 class CustomerPasswordResetForm(PasswordResetForm):
     def save(self, **kwargs):
         site = urlsplit(settings.PUBLIC_SITE_URL)

@@ -1,0 +1,38 @@
+{% extends 'store/base.html' %}
+{% block title %}Contact & support | Harvi's Delights{% endblock %}
+{% block content %}
+<main class="brand-page contact-page">
+  <section class="contact-hero">
+    <p class="eyebrow">CONTACT &amp; SUPPORT</p>
+    <h1>We are here to<br><em>help with the details.</em></h1>
+    <p>Need help with an order, delivery, product or payment? Send us a message and our support team will reply by email.</p>
+  </section>
+
+  <section class="contact-layout section">
+    <aside class="contact-details">
+      <p class="eyebrow">CUSTOMER CARE</p>
+      <h2>Talk to us.</h2>
+      <p>For order support, include your order reference so we can help faster.</p>
+      <a class="contact-email" href="mailto:{{ support_email }}">{{ support_email }}</a>
+      <p class="contact-note">Please do not send card, UPI, OTP, password, or other payment credentials by email. Payments are handled securely by Razorpay.</p>
+      <a class="contact-shop-link" href="{% url 'products' %}">Continue shopping <span aria-hidden="true">→</span></a>
+    </aside>
+
+    <section class="support-form-card" aria-labelledby="support-form-title">
+      <h2 id="support-form-title">Send a support request</h2>
+      <p>We will reply to the email address you provide.</p>
+      {% if messages %}{% for message in messages %}<div class="support-alert support-alert--success" role="status">{{ message }}</div>{% endfor %}{% endif %}
+      {% if form.non_field_errors %}<div class="support-alert support-alert--error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <div class="support-fields support-fields--two">
+          <div><label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>{{ form.name }}{{ form.name.errors }}</div>
+          <div><label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>{{ form.email }}{{ form.email.errors }}</div>
+        </div>
+        <div class="support-fields"><div><label for="{{ form.order_number.id_for_label }}">{{ form.order_number.label }}</label>{{ form.order_number }}{{ form.order_number.errors }}</div><div><label for="{{ form.message.id_for_label }}">How can we help?</label>{{ form.message }}{{ form.message.errors }}</div></div>
+        <button class="button" type="submit">Send support request</button>
+      </form>
+    </section>
+  </section>
+</main>
+{% endblock %}

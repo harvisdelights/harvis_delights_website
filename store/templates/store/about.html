@@ -1,0 +1,31 @@
+{% extends 'store/base.html' %}
+{% block title %}Our story | Harvi's Delights{% endblock %}
+{% block content %}
+<main class="brand-page about-page">
+  <section class="story-hero">
+    <div>
+      <p class="eyebrow">OUR STORY</p>
+      <h1>Everyday goodness,<br><em>chosen with care.</em></h1>
+      <p class="story-lead">Harvi's Delights is a simple promise: make it easier to bring thoughtfully selected dry fruits, nuts and seeds into the small rituals that make a day feel better.</p>
+      <a class="button" href="{% url 'products' %}">Explore the collection</a>
+    </div>
+    <div class="story-mark" aria-hidden="true"><span>HD</span><small>PREMIUM<br>EVERYDAY GOODNESS</small></div>
+  </section>
+
+  <section class="story-intro section">
+    <div><p class="eyebrow">THE HARVI'S WAY</p><h2>Good food should feel<br>easy to choose.</h2></div>
+    <div class="story-copy"><p>We believe premium is found in the details: ingredients worth reaching for, clear choices, and packs made for real cupboards and real routines.</p><p>Whether it is a handful between meetings, a topping for breakfast, or something to share at home, our collection is here for the moments that matter every day.</p></div>
+  </section>
+
+  <section class="story-principles">
+    <article><span>01</span><h3>Thoughtfully selected</h3><p>We focus on products people can enjoy simply, often, and with confidence.</p></article>
+    <article><span>02</span><h3>Freshly packed</h3><p>Careful packing helps preserve the flavour, texture and goodness you expect.</p></article>
+    <article><span>03</span><h3>Clearly shared</h3><p>From pack size to payment status, we aim to keep every step straightforward.</p></article>
+  </section>
+
+  <section class="story-close section">
+    <div><p class="eyebrow">FOR YOUR EVERYDAY</p><h2>A little more care in every pack.</h2></div>
+    <a class="story-link" href="{% url 'contact' %}">Questions? Speak with our support team <span aria-hidden="true">→</span></a>
+  </section>
+</main>
+{% endblock %}

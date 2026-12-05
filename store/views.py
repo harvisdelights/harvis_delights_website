@@ -13,6 +13,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from django.core import signing
+from django.core.mail import EmailMessage
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Prefetch
@@ -26,7 +27,7 @@ import requests
 from rest_framework import viewsets
 from .models import Category, CustomerAddress, Order, OrderItem, Payment, Product, ProductReview, ProductVariant
 from .serializers import CategorySerializer, ProductSerializer
-from .forms import CheckoutAddressForm, CustomerLoginForm, CustomerSignupForm, CustomerPasswordResetForm, ProductReviewForm
+from .forms import CheckoutAddressForm, ContactSupportForm, CustomerLoginForm, CustomerSignupForm, CustomerPasswordResetForm, ProductReviewForm
 from .services.shipping import SELLER_AREA, SELLER_NAME, SELLER_PINCODE, delivery_estimate
 from .services.notifications import queue_new_order_emails
 from .services.zeptomail import email_configured
@@ -81,6 +82,50 @@ def home(request):
         )[:6]
     )
     return render(request, "store/home.html", {"featured": featured})
+
+
+def about(request):
+    return render(request, "store/about.html")
+
+
+
+def contact(request):
+    """Offer a private, rate-limited route to the configured support inbox."""
+    form = ContactSupportForm(request.POST or None)
+    context = {"form": form, "support_email": settings.CUSTOMER_SUPPORT_EMAIL}
+    if request.method == "POST":
+        if not allow_request(scope="contact-support", request=request, limit=4, window_seconds=3600):
+            form.add_error(None, "For security, please wait a little while before sending another support request.")
+            return render(request, "store/contact.html", context, status=429)
+        if form.is_valid():
+            if not email_configured():
+                form.add_error(None, "Support email is temporarily unavailable. Please email us directly instead.")
+            else:
+                details = form.cleaned_data
+                order_reference = details["order_number"] or "Not provided"
+                body = (
+                    f"Name: {details['name']}\n"
+                    f"Email: {details['email']}\n"
+                    f"Order reference: {order_reference}\n\n"
+                    f"Message:\n{details['message']}"
+                )
+                try:
+                    EmailMessage(
+                        subject="Customer support request | Harvi's Delights",
+                        body=body,
+                        from_email=settings.DEFAULT_FROM_EMAIL,
+                        to=[settings.SELLER_NOTIFICATION_EMAIL],
+                        reply_to=[details["email"]],
+                    ).send(fail_silently=False)
+                except Exception:
+                    logger.warning("Support request could not be accepted by the email provider")
+                    form.add_error(None, "We could not send that message right now. Please email us directly instead.")
+                else:
+                    messages.success(request, "Thank you. Your support request has been sent. We will get back to you by email.")
+                    return redirect("contact")
+    return render(request, "store/contact.html", context)
+
+
 def products(request):
     products = _prepare_products(
         Product.objects.filter(is_active=True).prefetch_related(
