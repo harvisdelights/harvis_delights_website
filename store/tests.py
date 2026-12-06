@@ -50,6 +50,7 @@ class BrandPagesTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Send a support request")
         self.assertContains(response, "hdcare@harvisdelights.com")
+        self.assertContains(response, "+91 63096 05933")
 
     @patch("store.views.EmailMessage")
     @override_settings(ZEPTOMAIL_API_KEY="test-key", ZEPTOMAIL_API_URL="https://cpaas.zoho.in/v1.1/email")

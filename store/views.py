@@ -92,7 +92,14 @@ def about(request):
 def contact(request):
     """Offer a private, rate-limited route to the configured support inbox."""
     form = ContactSupportForm(request.POST or None)
-    context = {"form": form, "support_email": settings.CUSTOMER_SUPPORT_EMAIL}
+    support_phone = "".join(character for character in settings.CUSTOMER_SUPPORT_PHONE if character.isdigit())
+    phone_display = f"+91 {support_phone[:5]} {support_phone[5:]}" if len(support_phone) == 10 else settings.CUSTOMER_SUPPORT_PHONE
+    context = {
+        "form": form,
+        "support_email": settings.CUSTOMER_SUPPORT_EMAIL,
+        "support_phone": support_phone,
+        "support_phone_display": phone_display,
+    }
     if request.method == "POST":
         if not allow_request(scope="contact-support", request=request, limit=4, window_seconds=3600):
             form.add_error(None, "For security, please wait a little while before sending another support request.")

@@ -95,6 +95,9 @@ SELLER_NOTIFICATION_EMAIL = os.environ.get("SELLER_NOTIFICATION_EMAIL", "hdcare@
 # This address is shown to customers in order-status emails. Keep it separate
 # from the internal recipient for seller notifications.
 CUSTOMER_SUPPORT_EMAIL = os.environ.get("CUSTOMER_SUPPORT_EMAIL", "hdcare@harvisdelights.com")
+# Public, customer-facing Indian support number. Keep this separately
+# configurable from email addresses used for delivery notifications.
+CUSTOMER_SUPPORT_PHONE = os.environ.get("CUSTOMER_SUPPORT_PHONE", "6309605933").strip()
 PUBLIC_SITE_URL = os.environ.get("PUBLIC_SITE_URL", "").rstrip("/")
 EMAIL_BACKEND = "store.services.zeptomail.ZeptoMailBackend"
 PASSWORD_RESET_TIMEOUT = 3600

@@ -5,7 +5,7 @@
   <section class="contact-hero">
     <p class="eyebrow">CONTACT &amp; SUPPORT</p>
     <h1>We are here to<br><em>help with the details.</em></h1>
-    <p>Need help with an order, delivery, product or payment? Send us a message and our support team will reply by email.</p>
+    <p>Need help with an order, delivery, product or payment? Call, email, or send us a message and our support team will help you with the next step.</p>
   </section>
 
   <section class="contact-layout section">
@@ -13,7 +13,10 @@
       <p class="eyebrow">CUSTOMER CARE</p>
       <h2>Talk to us.</h2>
       <p>For order support, include your order reference so we can help faster.</p>
-      <a class="contact-email" href="mailto:{{ support_email }}">{{ support_email }}</a>
+      <div class="contact-channels">
+        <a class="contact-channel" href="tel:+91{{ support_phone }}"><span class="contact-channel__label">Call customer care</span><strong>{{ support_phone_display }}</strong></a>
+        <a class="contact-channel" href="mailto:{{ support_email }}"><span class="contact-channel__label">Email customer care</span><strong>{{ support_email }}</strong></a>
+      </div>
       <p class="contact-note">Please do not send card, UPI, OTP, password, or other payment credentials by email. Payments are handled securely by Razorpay.</p>
       <a class="contact-shop-link" href="{% url 'products' %}">Continue shopping <span aria-hidden="true">→</span></a>
     </aside>
