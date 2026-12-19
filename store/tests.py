@@ -37,6 +37,14 @@ class ProductMediaTests(TestCase):
     STORAGES={"default": {"BACKEND": "django.core.files.storage.FileSystemStorage"}, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
 )
 class BrandPagesTests(TestCase):
+    def test_home_page_shows_the_order_fulfilment_milestone(self):
+        response = self.client.get(reverse("home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "150+ orders, thoughtfully fulfilled.")
+        self.assertContains(response, "Flipkart")
+        self.assertContains(response, "Meesho")
+
     def test_about_page_is_public_and_links_to_the_collection(self):
         response = self.client.get(reverse("about"))
 
