@@ -358,6 +358,114 @@ class RequestThrottle(models.Model):
         verbose_name_plural = "request throttles"
 
 
+class FlipkartReportImport(models.Model):
+    """Audit trail for a Flipkart workbook import; source files are not retained."""
+    class ReportType(models.TextChoices):
+        ORDERS = "orders", "Orders"
+        RETURNS = "returns", "Returns"
+        SETTLEMENT = "settlement", "Settlement / payment"
+
+    filename = models.CharField(max_length=255)
+    file_hash = models.CharField(max_length=64, unique=True, editable=False)
+    report_type = models.CharField(max_length=16, choices=ReportType.choices)
+    imported_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="flipkart_imports", on_delete=models.PROTECT)
+    rows_seen = models.PositiveIntegerField(default=0)
+    rows_created = models.PositiveIntegerField(default=0)
+    rows_updated = models.PositiveIntegerField(default=0)
+    rows_skipped = models.PositiveIntegerField(default=0)
+    imported_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-imported_at"]
+
+    def __str__(self):
+        return f"{self.get_report_type_display()}: {self.filename}"
+
+
+class FlipkartOrder(models.Model):
+    """Latest operational state for one Flipkart order item, keyed by Flipkart's item ID."""
+    order_item_id = models.CharField(max_length=80, unique=True)
+    order_id = models.CharField(max_length=80, db_index=True)
+    status = models.CharField(max_length=48, db_index=True)
+    sku = models.CharField(max_length=100, blank=True, db_index=True)
+    product_title = models.CharField(max_length=500, blank=True)
+    quantity = models.PositiveIntegerField(default=0)
+    fulfilment_source = models.CharField(max_length=60, blank=True)
+    fulfilment_type = models.CharField(max_length=60, blank=True)
+    logistics_partner = models.CharField(max_length=100, blank=True)
+    tracking_id = models.CharField(max_length=100, blank=True)
+    order_date = models.DateTimeField(null=True, blank=True, db_index=True)
+    approval_date = models.DateTimeField(null=True, blank=True)
+    dispatch_date = models.DateTimeField(null=True, blank=True)
+    delivery_date = models.DateTimeField(null=True, blank=True)
+    cancellation_date = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.CharField(max_length=240, blank=True)
+    return_id = models.CharField(max_length=100, blank=True, db_index=True)
+    return_reason = models.CharField(max_length=240, blank=True)
+    return_status = models.CharField(max_length=80, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-order_date", "-id"]
+
+    def __str__(self):
+        return f"{self.order_id} / {self.order_item_id}"
+
+
+class FlipkartReturn(models.Model):
+    """Current lifecycle of a Flipkart return. It is intentionally separate from a sale."""
+    return_id = models.CharField(max_length=100, unique=True)
+    order_item_id = models.CharField(max_length=80, db_index=True)
+    status = models.CharField(max_length=80, db_index=True)
+    reason = models.CharField(max_length=240, blank=True)
+    sub_reason = models.CharField(max_length=240, blank=True)
+    return_type = models.CharField(max_length=80, blank=True)
+    result = models.CharField(max_length=80, blank=True)
+    expectation = models.CharField(max_length=80, blank=True)
+    sku = models.CharField(max_length=100, blank=True, db_index=True)
+    product_title = models.CharField(max_length=500, blank=True)
+    quantity = models.PositiveIntegerField(default=0)
+    requested_date = models.DateTimeField(null=True, blank=True, db_index=True)
+    approval_date = models.DateTimeField(null=True, blank=True)
+    completion_date = models.DateTimeField(null=True, blank=True)
+    cancellation_date = models.DateTimeField(null=True, blank=True)
+    cancellation_reason = models.CharField(max_length=240, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-approval_date", "-id"]
+
+    def __str__(self):
+        return self.return_id
+
+
+class FlipkartSettlementLine(models.Model):
+    """An idempotent financial ledger line from Flipkart's settlement export."""
+    line_hash = models.CharField(max_length=64, unique=True, editable=False)
+    order_id = models.CharField(max_length=80, blank=True, db_index=True)
+    order_item_id = models.CharField(max_length=80, blank=True, db_index=True)
+    neft_id = models.CharField(max_length=140, blank=True, db_index=True)
+    payment_date = models.DateTimeField(null=True, blank=True, db_index=True)
+    order_date = models.DateTimeField(null=True, blank=True, db_index=True)
+    sku = models.CharField(max_length=100, blank=True, db_index=True)
+    quantity = models.PositiveIntegerField(default=0)
+    sale_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    offer_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    marketplace_fee = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    taxes = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    offer_adjustment = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    protection_fund = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    refund_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    bank_settlement = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    imported_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-payment_date", "-id"]
+
+    def __str__(self):
+        return f"{self.order_item_id or 'non-order'} / {self.payment_date or 'undated'}"
+
+
 class Payment(models.Model):
     class Environment(models.TextChoices):
         LEGACY = "legacy", "Legacy / unverified"

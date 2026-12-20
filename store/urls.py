@@ -1,10 +1,17 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from . import views
+from . import dashboard, views
 router = DefaultRouter()
 router.register("products", views.ProductViewSet, basename="api-product")
 router.register("categories", views.CategoryViewSet, basename="api-category")
 urlpatterns = [
+    path("admin-dashboard/login/", dashboard.dashboard_login, name="admin_dashboard_login"),
+    path("admin-dashboard/logout/", dashboard.dashboard_logout, name="admin_dashboard_logout"),
+    path("admin-dashboard/", dashboard.dashboard_home, name="admin_dashboard_home"),
+    path("admin-dashboard/upload/", dashboard.dashboard_upload, name="admin_dashboard_upload"),
+    path("admin-dashboard/orders/", dashboard.dashboard_orders, name="admin_dashboard_orders"),
+    path("admin-dashboard/returns/", dashboard.dashboard_returns, name="admin_dashboard_returns"),
+    path("admin-dashboard/settlements/", dashboard.dashboard_settlements, name="admin_dashboard_settlements"),
     path("", views.home, name="home"),
     path("about/", views.about, name="about"),
     path("contact/", views.contact, name="contact"),

@@ -64,6 +64,44 @@ class CustomerLoginForm(forms.Form):
         return self.user_cache
 
 
+class DashboardLoginForm(CustomerLoginForm):
+    """Email login that admits only staff to the private operations area."""
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.user_cache and (not self.user_cache.is_active or not self.user_cache.is_staff):
+            self.user_cache = None
+            raise forms.ValidationError("This account is not authorised to access the operations dashboard.")
+        return cleaned_data
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def clean(self, data, initial=None):
+        single_file_clean = super().clean
+        if not data:
+            raise forms.ValidationError("Choose at least one Flipkart XLSX report.")
+        files = data if isinstance(data, (list, tuple)) else [data]
+        return [single_file_clean(item, initial) for item in files]
+
+
+class FlipkartReportUploadForm(forms.Form):
+    reports = MultipleFileField(
+        label="Flipkart XLSX reports",
+        widget=MultipleFileInput(attrs={"accept": ".xlsx", "multiple": True}),
+        help_text="Upload Orders, Returns, and/or Settlement reports. Up to 10 files at a time.",
+    )
+
+    def clean_reports(self):
+        reports = self.cleaned_data["reports"]
+        if len(reports) > 10:
+            raise forms.ValidationError("Upload no more than 10 reports at once.")
+        return reports
+
+
 class CheckoutAddressForm(forms.Form):
     full_name = forms.CharField(max_length=120, label="Full name")
     phone = forms.RegexField(regex=r"^[6-9][0-9]{9}$", label="Mobile number", error_messages={"invalid": "Enter a valid 10-digit Indian mobile number."})

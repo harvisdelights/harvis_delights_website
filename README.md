@@ -12,6 +12,19 @@ Database-driven storefront for Harvi's Delights. It includes a public product ca
 
 Open `/admin/` to add categories, products, primary photos, extra gallery photos, descriptions, prices, weights, Flipkart/Meesho marketplace links, and featured status. The API is available at `/api/products/` and `/api/categories/`.
 
+## Private Flipkart reporting dashboard
+
+`/admin-dashboard/` is a separate operations workspace for Flipkart reports. It is intentionally not linked from the customer storefront and it does not replace Django's `/admin/`. Only an authenticated Django user with **Staff status** enabled can sign in at `/admin-dashboard/login/`; a normal customer account receives no access.
+
+On the first day of each month, download the prior month's Flipkart **Orders**, **Returns**, and **Settlement** XLSX reports, then use **Import reports** in the private dashboard. The importer recognises those three report families and stores only the structured reporting data plus an audit record—never the uploaded source workbook itself.
+
+- An exact repeat file is rejected using a SHA-256 fingerprint before it can change data.
+- Operational orders refresh by Flipkart order-item ID, and returns refresh by Flipkart return ID, so a newer operational export updates the current state instead of duplicating it.
+- Settlement rows are retained as a financial ledger and deduplicated by their complete source row. This avoids double-counting overlapping settlement exports while preserving separate adjustments/refunds that Flipkart legitimately reports.
+- Settlement totals use Flipkart's payment date; order counts use order date; return counts use approval date. A settlement or refund can therefore appear in a later month than the original order without corrupting the period totals.
+
+The dashboard shows bank settlement, gross sales, deductions, refunds, order status distribution, unit return rate, open returns, unmatched returns (which normally means the corresponding Orders report has not been imported), monthly settlement trends, searchable source rows, and the per-file import audit trail. `DATABASE_URL` continues to be the only database configuration required; do not commit `.env` or database credentials.
+
 ### Product pack sizes / variants
 
 Products can keep their existing single price, or receive separately purchasable options such as `250 g`, `500 g`, and `1 kg`. In **Admin → Products**, add rows in the **Product variants** section. Each active variant has its own displayed price, optional SKU, optional delivery-weight override, ordering position, and optional default selection. Do not create a variant until it has a real price. A customer’s selected option is stored in the cart, revalidated server-side at checkout, used in the Razorpay amount, and recorded as an immutable option label and unit price on the order/email. Disabling an option prevents it from being purchased while preserving historical orders. Products with no active variants continue to use the product’s existing price and weight.
