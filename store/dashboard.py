@@ -108,7 +108,10 @@ def _dashboard_metrics(request):
             "unmatched_returns": unmatched_returns,
         },
         "statuses": statuses,
-        "imports": FlipkartReportImport.objects.select_related("imported_by")[:8],
+        # Earlier versions accepted header-only Flipkart exports. Keep those
+        # audit records in the database, but do not present them as completed
+        # data imports in the operational workspace.
+        "imports": FlipkartReportImport.objects.filter(rows_seen__gt=0).select_related("imported_by")[:8],
     }
 
 
@@ -144,7 +147,7 @@ def dashboard_upload(request):
             messages.success(request, "Upload processing completed. Review the per-file results below.")
     return render(request, "store/admin_dashboard/upload.html", {
         "form": form, "results": results,
-        "imports": FlipkartReportImport.objects.select_related("imported_by")[:25],
+        "imports": FlipkartReportImport.objects.filter(rows_seen__gt=0).select_related("imported_by")[:25],
     })
 
 

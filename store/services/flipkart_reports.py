@@ -130,6 +130,11 @@ def _import_orders(workbook):
         _, was_created = FlipkartOrder.objects.update_or_create(order_item_id=item_id, defaults=defaults)
         created += int(was_created)
         updated += int(not was_created)
+    if not seen:
+        raise FlipkartReportError(
+            "This Orders export contains no order records for its selected Flipkart reporting period. "
+            "Nothing was imported."
+        )
     return seen, created, updated, skipped
 
 
@@ -169,6 +174,11 @@ def _import_returns(workbook):
         _, was_created = FlipkartReturn.objects.update_or_create(return_id=return_id, defaults=defaults)
         created += int(was_created)
         updated += int(not was_created)
+    if not seen:
+        raise FlipkartReportError(
+            "This Returns export contains no return records for its selected Flipkart reporting period. "
+            "Nothing was imported."
+        )
     return seen, created, updated, skipped
 
 
@@ -213,6 +223,11 @@ def _import_settlement(workbook):
         _, was_created = FlipkartSettlementLine.objects.update_or_create(line_hash=line_hash, defaults=defaults)
         created += int(was_created)
         updated += int(not was_created)
+    if not seen:
+        raise FlipkartReportError(
+            "This Settlement export contains no financial ledger rows for its selected Flipkart reporting period. "
+            "Nothing was imported."
+        )
     return seen, created, updated, skipped
 
 
