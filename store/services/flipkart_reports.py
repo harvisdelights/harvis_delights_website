@@ -77,6 +77,9 @@ def _worksheet(workbook, name):
         sheet = workbook[name]
     except KeyError as exc:
         raise FlipkartReportError(f"The workbook does not contain the expected '{name}' sheet.") from exc
+    # Flipkart exports can incorrectly declare their used range as A1 even
+    # though the XML contains many rows. Read-only openpyxl trusts that range.
+    sheet.reset_dimensions()
     return sheet
 
 
@@ -239,7 +242,7 @@ def import_report(uploaded_file, *, user):
     if not content or len(content) > 20 * 1024 * 1024:
         raise FlipkartReportError("The report must be a non-empty XLSX file of 20 MB or less.")
     file_hash = sha256(content).hexdigest()
-    if FlipkartReportImport.objects.filter(file_hash=file_hash).exists():
+    if FlipkartReportImport.objects.filter(file_hash=file_hash, rows_seen__gt=0).exists():
         raise FlipkartReportError("This exact report was already imported. Duplicate data was not added.")
     try:
         workbook = load_workbook(BytesIO(content), read_only=True, data_only=True)
@@ -248,12 +251,17 @@ def import_report(uploaded_file, *, user):
     try:
         report_type = _detect(workbook)
         with transaction.atomic():
+            # Older versions recorded header-only files as successful imports.
+            # Retain their audit row unless a retry successfully imports data.
+            previous_empty = FlipkartReportImport.objects.filter(file_hash=file_hash, rows_seen=0).first()
             if report_type == FlipkartReportImport.ReportType.ORDERS:
                 counts = _import_orders(workbook)
             elif report_type == FlipkartReportImport.ReportType.RETURNS:
                 counts = _import_returns(workbook)
             else:
                 counts = _import_settlement(workbook)
+            if previous_empty:
+                previous_empty.delete()
             return FlipkartReportImport.objects.create(
                 filename=uploaded_file.name[:255], file_hash=file_hash, report_type=report_type,
                 imported_by=user, rows_seen=counts[0], rows_created=counts[1],
